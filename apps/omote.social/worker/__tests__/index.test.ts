@@ -36,7 +36,7 @@ describe("social.omote.getProfile", () => {
   it("gives the same answer as the library, so the service is only ever a convenience", async () => {
     state.records = {
       ...bsky({ displayName: "Alice Mori", description: "Lagers." }),
-      ...profile(GRAIN, { extends: ["app.bsky.actor.profile"], description: null }),
+      ...profile(GRAIN, { extends: ["app.bsky.actor.profile"], hides: ["description"] }),
     };
 
     const body = await (

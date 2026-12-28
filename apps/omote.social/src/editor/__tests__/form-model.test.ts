@@ -17,11 +17,11 @@ const NPMX = "dev.npmx.actor.profile";
 const NOW = () => "2026-09-26T12:00:00.000Z";
 
 const base = readProfileShape(baseLexicon) as ProfileShape;
-// Shaped like npmx's published lexicon: no extends, no nullable, a required name.
+// Shaped like npmx's published lexicon: no extends, no hides, a required name.
 const npmx: ProfileShape = {
   fields: {
-    displayName: { kind: "text", maxGraphemes: 64, required: true, nullable: false },
-    description: { kind: "text", maxGraphemes: 256, required: false, nullable: false },
+    displayName: { kind: "text", maxGraphemes: 64, required: true, canHide: false },
+    description: { kind: "text", maxGraphemes: 256, required: false, canHide: false },
   },
   extends: false,
   createdAt: false,
@@ -36,12 +36,22 @@ const AVATAR = {
 
 describe("opening a profile", () => {
   it("marks what the record says and inherits the rest, so nothing it doesn't hold gets copied into it", () => {
-    const form = toForm({ extends: [BSKY], displayName: "Drake Costa", description: null }, base);
+    const form = toForm(
+      { extends: [BSKY], hides: ["description"], displayName: "Drake Costa" },
+      base,
+    );
 
     expect(form.fields.displayName).toEqual({ mode: "set", text: "Drake Costa" });
     expect(form.fields.description).toEqual({ mode: "hide", text: "" });
     expect(form.fields.pronouns).toEqual({ mode: "inherit", text: "" });
     expect(form.fromBluesky).toBe(true);
+  });
+
+  it("still reads a null from the first draft as hidden, so nobody's hidden bio comes back", () => {
+    expect(toForm({ extends: [BSKY], description: null }, base).fields.description).toEqual({
+      mode: "hide",
+      text: "",
+    });
   });
 
   it("offers only the fields the app's lexicon has", () => {
@@ -95,7 +105,7 @@ describe("saving a profile", () => {
     expect(record).toEqual({
       $type: BASE,
       displayName: "Drake Costa",
-      description: null,
+      hides: ["description"],
       extends: [BSKY],
       createdAt: NOW(),
     });
@@ -115,7 +125,40 @@ describe("saving a profile", () => {
     expect(record).toEqual({ $type: NPMX, displayName: "Drake", links: ["https://saeris.gg"] });
   });
 
-  it("never writes null where the app's lexicon doesn't allow it, since the app may break on one", () => {
+  it("moves a null from the first draft into hides, which any reader of the lexicon accepts", () => {
+    const existing = { $type: BASE, extends: [BSKY], description: null, createdAt: NOW() };
+
+    const record = toRecord(toForm(existing, base), existing, BASE, base, NOW);
+
+    expect(record).toEqual({
+      $type: BASE,
+      extends: [BSKY],
+      hides: ["description"],
+      createdAt: NOW(),
+    });
+  });
+
+  it("leaves a null alone in an app that has no hides, since that app only knows the null", () => {
+    const existing = { $type: NPMX, displayName: "Drake", description: null };
+
+    expect(toRecord(toForm(existing, npmx), existing, NPMX, npmx, NOW)).toEqual(existing);
+  });
+
+  it("keeps hidden names it doesn't know, which a newer app may have written", () => {
+    const existing = { $type: BASE, hides: ["timeZone", "pronouns"], createdAt: NOW() };
+
+    const record = toRecord(
+      values({ pronouns: { mode: "inherit", text: "" } }),
+      existing,
+      BASE,
+      base,
+      NOW,
+    );
+
+    expect(record.hides).toEqual(["timeZone"]);
+  });
+
+  it("never writes hides for an app whose lexicon lacks it, since that app would go on showing the field", () => {
     const record = toRecord(
       values({ description: { mode: "hide", text: "" } }),
       { description: "Old bio." },
@@ -125,11 +168,12 @@ describe("saving a profile", () => {
     );
 
     expect(record).not.toHaveProperty("description");
+    expect(record).not.toHaveProperty("hides");
   });
 
-  it("writes extends only for an app whose lexicon has it", () => {
+  it("writes extends only for an app whose lexicon has it, and says so when there are no bases", () => {
     expect(toRecord(values({}), undefined, NPMX, npmx, NOW)).not.toHaveProperty("extends");
-    expect(toRecord(values({}, false), undefined, BASE, base, NOW)).not.toHaveProperty("extends");
+    expect(toRecord(values({}, false), undefined, BASE, base, NOW).extends).toEqual([]);
   });
 
   it("sets an image as the uploaded blob", () => {
@@ -165,7 +209,7 @@ describe("checking a field", () => {
   });
 
   it("doesn't hold an inherited value to limits it isn't being written under", () => {
-    const short = { kind: "text", maxGraphemes: 5, required: false, nullable: false } as const;
+    const short = { kind: "text", maxGraphemes: 5, required: false, canHide: false } as const;
 
     expect(
       fieldProblem("description", { mode: "inherit", text: "" }, short, false),
@@ -173,7 +217,7 @@ describe("checking a field", () => {
   });
 
   it("wants a website to be a web link, since apps show it as one", () => {
-    const site = { kind: "text", required: false, nullable: true } as const;
+    const site = { kind: "text", required: false, canHide: true } as const;
 
     expect(fieldProblem("website", { mode: "set", text: "saeris.gg" }, site, false)).toBeDefined();
     expect(

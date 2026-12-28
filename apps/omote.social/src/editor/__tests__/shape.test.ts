@@ -29,7 +29,7 @@ describe("reading an app's profile lexicon", () => {
       maxGraphemes: 64,
       maxLength: 640,
       required: true,
-      nullable: false,
+      canHide: false,
     });
     expect(shape?.fields.avatar).toMatchObject({ kind: "image", maxSize: 1_000_000 });
     expect(Object.keys(shape?.fields ?? {})).toEqual(["displayName", "description", "avatar"]);
@@ -46,14 +46,24 @@ describe("reading an app's profile lexicon", () => {
     expect(readProfileShape(lexicon({ properties: {} }))?.extends).toBe(false);
   });
 
-  it("allows null only where the lexicon says so, since an app may break on one it doesn't expect", () => {
-    const shape = readProfileShape(baseLexicon);
+  it("offers hiding only where the lexicon has hides, since another app would go on showing the field", () => {
+    const description = { type: "string" };
 
-    expect(shape?.fields.description?.nullable).toBe(true);
+    expect(readProfileShape(baseLexicon)?.fields.description?.canHide).toBe(true);
     expect(
-      readProfileShape(lexicon({ properties: { description: { type: "string" } } }))?.fields
-        .description?.nullable,
+      readProfileShape(lexicon({ properties: { description } }))?.fields.description?.canHide,
     ).toBe(false);
+  });
+
+  it("never offers to hide a field the app requires, since the record would then be invalid", () => {
+    const shape = readProfileShape(
+      lexicon({
+        required: ["displayName"],
+        properties: { hides: { type: "array" }, displayName: { type: "string" } },
+      }),
+    );
+
+    expect(shape?.fields.displayName?.canHide).toBe(false);
   });
 
   it("refuses what isn't a record lexicon", () => {
@@ -64,7 +74,7 @@ describe("reading an app's profile lexicon", () => {
 
 describe("an image's type", () => {
   it("is checked against the record's own formats, wildcards included", () => {
-    const rule = { kind: "image", required: false, nullable: false } as const;
+    const rule = { kind: "image", required: false, canHide: false } as const;
 
     expect(accepts({ ...rule, accept: ["image/png", "image/jpeg"] }, "image/webp")).toBe(false);
     expect(accepts({ ...rule, accept: ["image/*"] }, "image/webp")).toBe(true);

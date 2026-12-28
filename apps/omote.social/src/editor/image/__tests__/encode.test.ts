@@ -7,7 +7,7 @@ const rule = (accept: string[], maxSize?: number): FieldRule => ({
   accept,
   ...(maxSize !== undefined && { maxSize }),
   required: false,
-  nullable: false,
+  canHide: false,
 });
 
 /** A pretend browser: sizes fall with quality and scale; `refuse` lists formats it can't encode, answering with PNG as Safari does. */

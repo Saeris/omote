@@ -37,7 +37,7 @@ The result holds the resolved fields and where each came from:
   "sources": {
     "displayName": { "collection": "social.omote.actor.profile" },
     "description": { "collection": "social.grain.actor.profile", "hidden": true },
-    "avatar": { "collection": "app.bsky.actor.profile" }
+    "avatar": { "collection": "app.bsky.actor.profile", "labels": ["sexual"] }
   },
   "chain": ["app.bsky.actor.profile", "social.omote.actor.profile", "social.grain.actor.profile"]
 }
@@ -46,7 +46,9 @@ The result holds the resolved fields and where each came from:
 ## Display the result
 
 - **Show the handle when there is no name.** `displayName` is absent when no record in the chain has one, or when one hides it.
-- **Load images from the URLs given.** `avatar` and `banner` are served by the account's own server, not by any one app's CDN.
+- **Serve images through your own proxy or CDN.** `avatar` and `banner` are where to fetch the image from: the account's own server. The [blob specification](https://atproto.com/specs/blob#security-considerations) says not to serve that address straight to browsers.
+- **Apply the labels.** `sources` lists the self-labels of the record a value came from, such as a content warning on an avatar. Treat them as if they were on your own record.
+- **Shorten long text for display only.** An inherited bio can be longer than your own lexicon allows. Show pronouns whole or not at all.
 - **Treat every value as untrusted text.** The library already drops a `website` that isn't an `http:` or `https:` link, but other fields are shown as the person wrote them.
 
 ## Choose a default for new people
@@ -59,9 +61,17 @@ await getProfile(actor, "social.grain.actor.profile", {
 });
 ```
 
+Someone whose record was saved before your app adopted `extends` has a record that doesn't say what it builds on. If your app fell back to another profile before, pass it as `impliedExtends`:
+
+```ts
+await getProfile(actor, "com.example.actor.profile", {
+  impliedExtends: ["app.bsky.actor.profile"],
+});
+```
+
 ## Handle failures
 
-`getProfile()` throws a `ProfileError` whose `code` says what went wrong. A missing profile is not an error, but an unreachable server is:
+`getProfile()` throws a `ProfileError` whose `code` says what went wrong. A missing profile is not an error, but an unreachable server is. Show the last profile you resolved, if you kept one, and never a partial one: the record you couldn't read may be the one that hides something.
 
 ```ts
 import { getProfile, ProfileError } from "@omote-social/profiles";
@@ -93,7 +103,7 @@ const records = new Map([
 const { fields, sources, chain } = resolveProfile(records, "social.grain.actor.profile");
 ```
 
-`resolveProfile()` applies exactly the same rules as `getProfile()`.
+`resolveProfile()` applies exactly the same rules as `getProfile()`. Resolve again when any record in `chain`, or a base that was missing, changes.
 
 ## Use the endpoint instead
 
