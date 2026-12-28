@@ -18,14 +18,14 @@ Your ATProto account works the same way. It is one identity, and its handle sign
 
 ## 🔧 How It Works
 
-Apps already keep their own profile records, and most copy the shape of Bluesky's. Omote adds one optional field to them, `extends`, naming the profile records they build on:
+Apps already keep their own profile records, and most copy the shape of Bluesky's. Omote adds two optional fields to them: `extends`, naming the profile records they build on, and `hides`, naming the fields they leave empty on purpose:
 
 ```jsonc
 // social.grain.actor.profile/self, in the account's own repository
 {
   "extends": ["app.bsky.actor.profile", "social.omote.actor.profile"],
   "displayName": "Drake (photos)", // set here: wins over every base
-  "description": null, // hidden here, whatever the bases say
+  "hides": ["description"], // left empty here, whatever the bases say
 }
 ```
 
@@ -33,9 +33,9 @@ It resolves the way TypeScript resolves `extends`:
 
 - **later bases win** over earlier ones;
 - **the record's own fields win** over all of them;
-- **an absent field is inherited**, and `null` hides it.
+- **an absent field is inherited**, unless the record hides it.
 
-A record takes part by its shape, not by referencing Omote: fields with Bluesky's names and types are shared, and everything else stays the app's own. [Grain][grain]'s lexicon already has that shape.
+A record takes part by its shape, not by referencing Omote: fields with Bluesky's names and types are shared, and everything else stays the app's own. [Grain][grain]'s lexicon already has that shape. `extends` is data that readers choose to follow: an app that hasn't adopted it goes on showing its own record.
 
 `social.omote.actor.profile` is a shared base that belongs to you rather than to any app, so "change it everywhere" has somewhere to go that isn't Bluesky's record. Its lexicon doubles as the template apps copy.
 
@@ -72,7 +72,7 @@ vp test              # run Vitest
 yarn bumpy add       # create a bump file for your PR
 ```
 
-The spec, including the resolution rules every implementation must match, the path to a community lexicon, the choices still open and how it answers earlier proposals, is drafted in [`docs/spec.md`](./docs/spec.md). Design notes for app-specific customisation beyond the shared fields (decorations, name styles, widgets) live in [`docs/extensions.md`](./docs/extensions.md).
+The spec, with the resolution rules every implementation must match, the decisions still open and how it compares with other proposals, is in [`docs/spec.md`](./docs/spec.md). The [conformance cases](./packages/lexicon/conformance/resolve.json) test an implementation in any language. Design notes for app-specific customisation beyond the shared fields (decorations, name styles, widgets) live in [`docs/extensions.md`](./docs/extensions.md).
 
 ## 📣 Acknowledgements
 

@@ -1,7 +1,7 @@
 # Extensions: app-specific customisation beyond the shared fields
 
 > **Status**: direction, September 2026. Nothing here is built. The shared
-> fields ([spec §4](./spec.md#4-the-shared-fields)) stay few on purpose; this is
+> fields ([spec §4](./spec.md#4-shared-fields)) stay few on purpose; this is
 > how the rest of Discord's per-server fidelity fits without them growing to
 > fit every app.
 
@@ -24,10 +24,10 @@ exists.
 
 ## Where app-specific data lives
 
-**In the app's own profile record, beside the shared fields.** Grain's
-`cameraGear` or a nameplate picked from an app's catalogue is just another
+**In the app's own profile record, beside the shared fields.** A list of
+favourite cameras or a nameplate picked from an app's catalogue is just another
 field of that app's lexicon. Inheritance never carries it to another record
-([spec §4](./spec.md#4-the-shared-fields)), so no extension mechanism is needed
+([spec §4](./spec.md#4-shared-fields)), so no extension mechanism is needed
 for an app to keep its own data.
 
 ## How the editor would edit it
@@ -46,13 +46,13 @@ The editor learns an app's shape at runtime:
    never heard of.
 
 3. **The same lexicon says whether the app adopted.** An `extends` property
-   means the app resolves its record the way the overview shows; `nullable`
-   says which fields may be hidden with `null`.
+   means the app resolves its record the way the overview shows; `hides` means
+   people can leave inherited fields empty there.
 
 What blocks editing other apps' records today is permission, not shape.
 bsky.social only grants `repo:` scopes that the client metadata names one by
 one, so omote would have to list each app's collection in advance
-([spec §11.6](./spec.md#11-open-for-agreement)).
+([spec §9.3](./spec.md#93-editors)).
 
 **Open questions:**
 
