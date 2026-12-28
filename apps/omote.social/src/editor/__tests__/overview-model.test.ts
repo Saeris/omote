@@ -51,7 +51,7 @@ describe("the overview", () => {
   const profiles = new Map<string, unknown>([
     [BSKY, { displayName: "Drake", description: "Design engineer." }],
     [BASE, { extends: [BSKY], displayName: "Drake Costa" }],
-    [GRAIN, { extends: [BSKY, BASE], description: null }],
+    [GRAIN, { extends: [BSKY, BASE], hides: ["description"] }],
     ["dev.npmx.actor.profile", { displayName: "saeris.gg" }],
   ]);
 

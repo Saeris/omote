@@ -29,7 +29,7 @@ const features = [
   },
   {
     title: "Resolves like tsconfig",
-    body: "Later bases win, the record's own fields win over all, and null hides what the bases say. The rules are written down, so every app lands on the same answer.",
+    body: "Later bases win, the record's own fields win over all, and it can hide what the bases say. The rules are written down, so every app lands on the same answer.",
   },
   {
     title: "No AppView in the path",
@@ -41,7 +41,7 @@ const record = `{
   "$type": "social.grain.actor.profile",
   "extends": ["app.bsky.actor.profile", "social.omote.actor.profile"],
   "displayName": "Alice (photos)",
-  "description": null
+  "hides": ["description"]
 }`;
 
 const usage = `import { getProfile } from "@omote-social/profiles";

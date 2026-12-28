@@ -3,7 +3,7 @@ import { FIELDS, type Field } from "@omote-social/lexicon";
 /**
  * What one app's profile record accepts, read from that app's published lexicon.
  *
- * Writing another app's record safely means writing only what its own lexicon allows: its limits, its image formats, its required fields, and `null` only where it says `nullable`. Bluesky, npmx and Sifa all take PNG or JPEG up to 1 MB, npmx requires a name, and none of them allow `null`.
+ * Writing another app's record safely means writing only what its own lexicon allows: its limits, its image formats, its required fields, and `extends` and `hides` only where it declares them. Bluesky, npmx and Sifa all take PNG or JPEG up to 1 MB, npmx requires a name, and none of them has `hides`.
  */
 
 export interface FieldRule {
@@ -14,7 +14,8 @@ export interface FieldRule {
   readonly accept?: readonly string[];
   readonly maxSize?: number;
   readonly required: boolean;
-  readonly nullable: boolean;
+  /** It can be left empty on purpose: the lexicon has `hides`, and doesn't require the field. */
+  readonly canHide: boolean;
 }
 
 export interface ProfileShape {
@@ -58,7 +59,7 @@ export const readProfileShape = (doc: unknown): ProfileShape | undefined => {
 
   const properties = record(body.properties) ?? {};
   const required = new Set(strings(body.required));
-  const nullable = new Set(strings(body.nullable));
+  const hides = record(properties.hides)?.type === "array";
   const fields: Partial<Record<Field, FieldRule>> = {};
 
   for (const field of FIELDS) {
@@ -78,7 +79,7 @@ export const readProfileShape = (doc: unknown): ProfileShape | undefined => {
       ...(accept.length > 0 && { accept }),
       ...(numberOr(property.maxSize) !== undefined && { maxSize: numberOr(property.maxSize) }),
       required: required.has(field),
-      nullable: nullable.has(field),
+      canHide: hides && !required.has(field),
     };
   }
 

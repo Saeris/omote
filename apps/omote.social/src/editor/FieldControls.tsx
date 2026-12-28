@@ -76,7 +76,7 @@ const Header = ({
           {inherited.source ? `Use ${nameOf(inherited.source.collection)}'s` : "Clear"}
         </Button>
       )}
-      {value.mode !== "hide" && rule.nullable && canInherit && (
+      {value.mode !== "hide" && rule.canHide && canInherit && (
         <Button className={ACTION} onPress={() => onChange({ mode: "hide", text: "" })}>
           Hide
         </Button>

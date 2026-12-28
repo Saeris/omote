@@ -17,6 +17,6 @@ export interface Appearance {
 export const buildOverview = (profiles: ReadonlyMap<string, unknown>): Appearance[] =>
   [...profiles.keys()].sort(byPrecedence).map((collection) => ({
     collection,
-    extends: readProfileRecord(profiles.get(collection)).extends,
+    extends: readProfileRecord(profiles.get(collection)).extends ?? [],
     resolved: resolveProfile(profiles, collection),
   }));

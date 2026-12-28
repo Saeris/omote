@@ -72,9 +72,13 @@ Default to surfacing uncertainty, not hiding it.
 - **What it is:** one ATProto identity, presented differently per app. Each
   app's own profile record may name the records it builds on in an `extends`
   array, resolved like tsconfig's: later bases win, the record's own fields win,
-  absent inherits, `null` hides. Records take part structurally (Bluesky's field
+  absent inherits, `hides` lists what stays empty (the first draft's `null` is
+  still read, never written). Records take part structurally (Bluesky's field
   names and types), never by referencing our lexicon. `social.omote.actor.profile`
-  is the shared base and the template. The spec is `docs/spec.md`. Design notes: `docs/extensions.md` (app-specific extensions) and, in the taproom.social
+  is the shared base and the template. The spec is `docs/spec.md`, and a change to
+  the rules changes its conformance cases
+  (`packages/lexicon/conformance/resolve.json`) with it. Limits in a published
+  lexicon can never change. Design notes: `docs/extensions.md` (app-specific extensions) and, in the taproom.social
   repo, `plan/taproom/24-per-app-profiles.md`.
 - **Say what it is not:** these records are public. Per-app profiles separate
   presentations; they do not make them unlinkable. Never describe them as

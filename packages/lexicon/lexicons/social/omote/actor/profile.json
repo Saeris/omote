@@ -5,36 +5,52 @@
     "main": {
       "type": "record",
       "key": "literal:self",
-      "description": "A profile that belongs to the account holder rather than to any app: the shared base other profile records name in `extends`. Also the template for apps adopting the pattern: copy it into your own namespace, change `id`, adjust the limits and add your own fields. Records take part in inheritance by these fields' names and types, not by referencing this lexicon. Public, like the rest of the repository.",
+      "description": "A profile that belongs to the account holder rather than to any app: the shared base other profile records name in `extends`. Also the template for apps adopting the pattern: copy it into your own namespace, change `id`, choose your own limits before you publish (they can never change afterwards) and add your own fields. Records take part in inheritance by these fields' names and types, not by referencing this lexicon. Public, like the rest of the repository.",
       "record": {
         "type": "object",
-        "nullable": ["displayName", "description", "pronouns", "website", "avatar", "banner"],
         "properties": {
           "extends": {
             "type": "array",
-            "description": "The profile records this one builds on, each the `self` record of the named collection in this repository. Later entries win over earlier ones, and this record's own fields win over all of them. Absent or empty: this record inherits nothing.",
+            "description": "The profile records this one builds on, each the `self` record of the named collection in this repository. Later entries win over earlier ones, and this record's own fields win over all of them. An empty list says plainly that this record inherits nothing. This is data that readers follow, not a reference between lexicons.",
             "maxLength": 8,
             "items": {
               "type": "string",
               "format": "nsid"
             }
           },
+          "hides": {
+            "type": "array",
+            "description": "The names of shared fields this record leaves empty on purpose, whatever its bases say. A value this record sets itself still shows. Names a reader doesn't know have no effect, and are kept when the record is written back.",
+            "maxLength": 32,
+            "items": {
+              "type": "string",
+              "maxLength": 128,
+              "knownValues": [
+                "displayName",
+                "description",
+                "pronouns",
+                "website",
+                "avatar",
+                "banner"
+              ]
+            }
+          },
           "displayName": {
             "type": "string",
-            "description": "`null` hides the name the bases give.",
             "maxGraphemes": 64,
             "maxLength": 640
           },
           "description": {
             "type": "string",
-            "description": "Free-form profile text. `null` hides what the bases say.",
-            "maxGraphemes": 256,
-            "maxLength": 2560
+            "description": "Free-form profile text. Longer than some apps show: an app shortens it for display, and never writes the shortened copy back.",
+            "maxGraphemes": 2000,
+            "maxLength": 20000
           },
           "pronouns": {
             "type": "string",
-            "maxGraphemes": 20,
-            "maxLength": 200
+            "description": "Free-form pronouns. An app without room for them leaves them out rather than cutting them short, which could change what they say.",
+            "maxGraphemes": 64,
+            "maxLength": 640
           },
           "website": {
             "type": "string",
@@ -50,6 +66,11 @@
             "type": "blob",
             "accept": ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"],
             "maxSize": 10000000
+          },
+          "labels": {
+            "type": "union",
+            "description": "Self-labels on this record, such as a content warning for its images. Never inherited as a field, but they go with any value another profile takes from this record.",
+            "refs": ["com.atproto.label.defs#selfLabels"]
           },
           "createdAt": {
             "type": "string",

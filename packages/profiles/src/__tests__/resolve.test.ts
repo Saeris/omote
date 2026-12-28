@@ -1,3 +1,4 @@
+import conformance from "@omote-social/lexicon/conformance/resolve.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 import { MAX_RECORDS, loadChain, readProfileRecord, resolveProfile } from "../resolve";
 
@@ -13,243 +14,37 @@ const bluesky = {
   website: "https://saeris.gg",
 };
 
-describe("a profile that extends others", () => {
-  it("shows its own value over every base's, as a tsconfig's own options win", () => {
-    const { fields, sources } = resolveProfile(
-      records({ [BSKY]: bluesky, [GRAIN]: { extends: [BSKY], displayName: "Drake (photos)" } }),
-      GRAIN,
-    );
+/** The rules themselves live in the conformance cases, which any implementation can run. Each says why it matters. */
+describe("the conformance cases", () => {
+  it.each(
+    conformance.cases.map((one) => [`§${one.section} ${one.name}: ${one.why}`, one] as const),
+  )("%s", async (_, { collection, records: held, expect: expected, ...options }) => {
+    const stored = records(held);
 
-    expect(fields.displayName).toBe("Drake (photos)");
-    expect(sources.displayName).toEqual({ collection: GRAIN });
-  });
+    expect(resolveProfile(stored, collection, options)).toEqual(expected);
 
-  it("inherits what it is silent about, so an app's record holds only what differs there", () => {
-    const { fields, sources } = resolveProfile(
-      records({ [BSKY]: bluesky, [GRAIN]: { extends: [BSKY], displayName: "Drake (photos)" } }),
-      GRAIN,
-    );
-
-    expect(fields.description).toBe("Design engineer.");
-    expect(sources.description).toEqual({ collection: BSKY });
-  });
-
-  it("lets later bases win over earlier ones, as TypeScript 5's extends arrays do", () => {
-    const { fields, sources } = resolveProfile(
-      records({
-        [BSKY]: bluesky,
-        [BASE]: { displayName: "Drake Costa" },
-        [GRAIN]: { extends: [BSKY, BASE] },
-      }),
-      GRAIN,
-    );
-
-    expect(fields.displayName).toBe("Drake Costa");
-    expect(sources.displayName).toEqual({ collection: BASE });
-    expect(fields.website).toBe("https://saeris.gg");
-  });
-
-  it("follows bases of bases, so the shared base can itself start from Bluesky", () => {
-    const { fields, chain } = resolveProfile(
-      records({
-        [BSKY]: bluesky,
-        [BASE]: { extends: [BSKY], displayName: "Drake Costa" },
-        [GRAIN]: { extends: [BASE] },
-      }),
-      GRAIN,
-    );
-
-    expect(fields).toMatchObject({ displayName: "Drake Costa", description: "Design engineer." });
-    expect(chain).toEqual([BSKY, BASE, GRAIN]);
+    // Fetching as it goes must find the same records as holding them all.
+    const loaded = await loadChain(collection, async (name) => stored.get(name), options);
+    expect(resolveProfile(loaded, collection, options)).toEqual(expected);
+    expect(loaded.size).toBeLessThanOrEqual(MAX_RECORDS);
   });
 });
 
-describe("null", () => {
-  it("hides what the bases say, because not showing a Bluesky bio somewhere matters as much as a different name", () => {
-    const { fields, sources } = resolveProfile(
-      records({ [BSKY]: bluesky, [GRAIN]: { extends: [BSKY], description: null } }),
-      GRAIN,
-    );
-
-    expect(fields).not.toHaveProperty("description");
-    expect(sources.description).toEqual({ collection: GRAIN, hidden: true });
+describe("reading one record", () => {
+  it("tells a record that doesn't say what it builds on from one that says nothing", () => {
+    expect(readProfileRecord({}).extends).toBeUndefined();
+    expect(readProfileRecord({ extends: [] }).extends).toEqual([]);
   });
 
-  it("names the last record that hid a field, since that is the one to change to show it again", () => {
-    const { sources } = resolveProfile(
-      records({
-        [BSKY]: bluesky,
-        [BASE]: { extends: [BSKY], description: null },
-        [GRAIN]: { extends: [BASE], description: null },
-      }),
-      GRAIN,
-    );
-
-    expect(sources.description).toEqual({ collection: GRAIN, hidden: true });
-  });
-
-  it("can be undone further along, since a later record's own value wins", () => {
-    const { fields } = resolveProfile(
-      records({
-        [BSKY]: bluesky,
-        [BASE]: { extends: [BSKY], description: null },
-        [GRAIN]: { extends: [BASE], description: "Photos, mostly film." },
-      }),
-      GRAIN,
-    );
-
-    expect(fields.description).toBe("Photos, mostly film.");
-  });
-
-  it("reports nothing when there was nothing to hide", () => {
-    const { sources } = resolveProfile(
-      records({ [GRAIN]: { extends: [BSKY], pronouns: null } }),
-      GRAIN,
-    );
-
-    expect(sources).toEqual({});
-  });
-});
-
-describe("where inheritance stops", () => {
-  it("never inherits without extends, so a record's bases can be read from the record", () => {
-    const { fields, chain } = resolveProfile(
-      records({ [BSKY]: bluesky, [GRAIN]: { displayName: "Grain" } }),
-      GRAIN,
-    );
-
-    expect(fields).toEqual({ displayName: "Grain" });
-    expect(chain).toEqual([GRAIN]);
-  });
-
-  it("uses the app's default for someone with no record there yet, who has never opened the app", () => {
-    const { fields, chain } = resolveProfile(
-      records({ [BSKY]: bluesky, [BASE]: { displayName: "Drake Costa" } }),
-      GRAIN,
-    );
-
-    expect(fields.displayName).toBe("Drake Costa");
-    expect(chain).toEqual([BSKY, BASE]);
-  });
-
-  it("lets an app choose a different default", () => {
-    const { chain } = resolveProfile(
-      records({ [BSKY]: bluesky, [BASE]: { displayName: "Drake Costa" } }),
-      GRAIN,
-      { defaultExtends: [BASE] },
-    );
-
-    expect(chain).toEqual([BASE]);
-  });
-
-  it("skips a base the person doesn't have, so naming the shared base costs nothing", () => {
-    const { fields, chain } = resolveProfile(
-      records({ [BSKY]: bluesky, [GRAIN]: { extends: [BSKY, BASE] } }),
-      GRAIN,
-    );
-
-    expect(fields.displayName).toBe("Drake");
-    expect(chain).toEqual([BSKY, GRAIN]);
-  });
-
-  it("is empty for someone with no records at all, who is then known by their handle", () => {
-    expect(resolveProfile(records({}), GRAIN)).toEqual({ fields: {}, sources: {}, chain: [] });
-  });
-});
-
-describe("a base reached twice", () => {
-  it("applies once, before everything built on it, so it cannot undo the record that overrode it", () => {
-    // Grain lists Bluesky last, but the shared base is built on Bluesky to override it.
-    // tsconfig would apply Bluesky a second time here, and "Drake" would win.
-    const { fields, chain } = resolveProfile(
-      records({
-        [BSKY]: bluesky,
-        [BASE]: { extends: [BSKY], displayName: "Drake Costa" },
-        [GRAIN]: { extends: [BASE, BSKY] },
-      }),
-      GRAIN,
-    );
-
-    expect(fields.displayName).toBe("Drake Costa");
-    expect(chain).toEqual([BSKY, BASE, GRAIN]);
-  });
-
-  it("stops at a cycle rather than following it forever", () => {
-    const { fields, chain } = resolveProfile(
-      records({
-        [BASE]: { extends: [GRAIN], displayName: "Drake Costa" },
-        [GRAIN]: { extends: [BASE], pronouns: "he/him" },
-      }),
-      GRAIN,
-    );
-
-    expect(chain).toEqual([BASE, GRAIN]);
-    expect(fields).toEqual({ displayName: "Drake Costa", pronouns: "he/him" });
-  });
-
-  it("stops after a bounded number of records, however long the chain", () => {
-    const long = Object.fromEntries(
-      Array.from({ length: 40 }, (_, i) => [
-        `com.example${i}.profile`,
-        { extends: [`com.example${i + 1}.profile`] },
-      ]),
-    );
-
-    expect(resolveProfile(records(long), "com.example0.profile").chain.length).toBeLessThanOrEqual(
-      MAX_RECORDS,
-    );
-  });
-});
-
-describe("reading another app's record", () => {
-  it("takes part by field name and type, as a structural type checks, not by which lexicon it is", () => {
-    // Grain's lexicon is Bluesky's with fields removed: it takes part without knowing omote exists.
-    const grain = {
-      $type: GRAIN,
-      displayName: "Grain",
-      description: "Photos.",
-      cameraGear: ["X100VI"],
-    };
-
-    expect(readProfileRecord(grain).fields).toEqual({
-      displayName: "Grain",
-      description: "Photos.",
-    });
-  });
-
-  it("ignores a shared name with another type, rather than failing the record", () => {
-    expect(readProfileRecord({ displayName: 42, description: "Still read." }).fields).toEqual({
-      description: "Still read.",
-    });
-  });
-
-  it("does not guess at other names for a field, so every reader agrees on the shape", () => {
-    // Sifa's bio is `about`: it means description, but it is not named description.
-    expect(readProfileRecord({ about: "A decade of design systems." }).fields).toEqual({});
-  });
-
-  it("treats a blank name as no name, as Bluesky writes one when a name is cleared", () => {
-    const { fields } = resolveProfile(
-      records({ [BSKY]: { displayName: "" }, [GRAIN]: { extends: [BSKY], displayName: "  " } }),
-      GRAIN,
-    );
-
-    expect(fields).toEqual({});
-  });
-
-  it("drops a website that is not a web link, since apps show it as one", () => {
-    expect(readProfileRecord({ website: "javascript:alert(1)" }).fields).toEqual({});
-    expect(readProfileRecord({ website: "https://saeris.gg" }).fields).toEqual({
-      website: "https://saeris.gg",
-    });
-  });
-
-  it("keeps only the bases that are collection names", () => {
-    expect(readProfileRecord({ extends: [BSKY, "not an nsid", 7, BSKY, BASE] }).extends).toEqual([
-      BSKY,
-      BASE,
-    ]);
-    expect(readProfileRecord({ extends: BSKY }).extends).toEqual([]);
+  it("survives anything that isn't a record, since someone else wrote it", () => {
+    for (const value of [undefined, null, "text", 7, []]) {
+      expect(readProfileRecord(value)).toEqual({
+        fields: {},
+        hides: [],
+        extends: undefined,
+        labels: [],
+      });
+    }
   });
 });
 

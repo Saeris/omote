@@ -33,7 +33,7 @@ import { getProfile } from "@omote-social/profiles";
 const profile = await getProfile("alice.example.com", "social.grain.actor.profile");
 
 profile.displayName ?? `@${profile.handle}`; // show the handle when there's no name
-profile.avatar; // a URL served by the account's own PDS
+profile.avatar; // where the account's own PDS has it: fetch it through your image proxy
 profile.sources.description; // { collection: "social.grain.actor.profile", hidden: true }
 profile.chain; // ["app.bsky.actor.profile", "social.omote.actor.profile", "social.grain.actor.profile"]
 ```
@@ -41,14 +41,16 @@ profile.chain; // ["app.bsky.actor.profile", "social.omote.actor.profile", "soci
 `getProfile` reads your collection's `self` record from the account's own PDS, then every record its `extends` chain reaches, and folds them as TypeScript folds `extends`:
 
 - **later bases win** over earlier ones, and **the record's own fields win** over all;
-- **an absent field is inherited**, and **`null` hides** what the bases say;
+- **an absent field is inherited**, unless the record lists it in **`hides`**;
 - **a base reached twice applies once**, before everything built on it, so it can't undo the record that overrode it (this is where it differs from tsconfig);
-- **a record without `extends` is a root**: it never inherits implicitly.
+- **a record without `extends` inherits nothing**, unless you pass `impliedExtends`.
 
 It also:
 
 - **resolves identity without any AppView**: handles over DNS-over-HTTPS and `.well-known`, DIDs through PLC or `did:web`;
-- **serves images from the account's own PDS**, never a Bluesky CDN.
+- **finds images on the account's own PDS**, never a Bluesky CDN. Serve them through your own proxy, as the [blob specification](https://atproto.com/specs/blob#security-considerations) requires;
+- **reports self-labels** with each value, such as a content warning on an inherited avatar;
+- **passes the [conformance cases](../lexicon/conformance/resolve.json)** in the spec.
 
 > [!NOTE]
 >
@@ -58,23 +60,24 @@ It also:
 
 `getProfile(actor, collection, options)` accepts:
 
-| option           | type            | default                                                    | purpose                                                                            |
-| ---------------- | --------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `defaultExtends` | `string[]`      | `["app.bsky.actor.profile", "social.omote.actor.profile"]` | The bases to use for someone with no record in your app yet                        |
-| `resolver`       | `ActorResolver` | `defaultResolver()`                                        | Resolves a handle or DID to its DID, handle and PDS. Reuse one across many lookups |
-| `fetch`          | `typeof fetch`  | `globalThis.fetch`                                         | For proxies, instrumentation or tests                                              |
-| `timeout`        | `number`        | `10000`                                                    | Milliseconds to wait on each network call                                          |
+| option           | type            | default                                                    | purpose                                                                                                |
+| ---------------- | --------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `defaultExtends` | `string[]`      | `["app.bsky.actor.profile", "social.omote.actor.profile"]` | The bases to use for someone with no record in your app yet                                            |
+| `impliedExtends` | `string[]`      | `[]`                                                       | The bases to use for a record with no `extends`, if your app fell back to them before it adopted Omote |
+| `resolver`       | `ActorResolver` | `defaultResolver()`                                        | Resolves a handle or DID to its DID, handle and PDS. Reuse one across many lookups                     |
+| `fetch`          | `typeof fetch`  | `globalThis.fetch`                                         | For proxies, instrumentation or tests                                                                  |
+| `timeout`        | `number`        | `10000`                                                    | Milliseconds to wait on each network call                                                              |
 
 ### Result
 
-| field                                               | type                             | notes                                                              |
-| --------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------ |
-| `did`, `handle`                                     | `string`                         | Verified in both directions                                        |
-| `collection`                                        | `string`                         | As asked                                                           |
-| `displayName`, `description`, `pronouns`, `website` | `string \| undefined`            | Absent when no record in the chain has a value, or one hid it      |
-| `avatar`, `banner`                                  | `string \| undefined`            | Image URLs on the account's PDS                                    |
-| `sources`                                           | `Partial<Record<Field, Source>>` | The record each field came from, or `{ collection, hidden: true }` |
-| `chain`                                             | `string[]`                       | The records applied, lowest precedence first                       |
+| field                                               | type                             | notes                                                                                                |
+| --------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `did`, `handle`                                     | `string`                         | Verified in both directions                                                                          |
+| `collection`                                        | `string`                         | As asked                                                                                             |
+| `displayName`, `description`, `pronouns`, `website` | `string \| undefined`            | Absent when no record in the chain has a value, or one hid it                                        |
+| `avatar`, `banner`                                  | `string \| undefined`            | Image URLs on the account's PDS, for your proxy to fetch                                             |
+| `sources`                                           | `Partial<Record<Field, Source>>` | The record each field came from, with its self-labels in `labels`, or `{ collection, hidden: true }` |
+| `chain`                                             | `string[]`                       | The records applied, lowest precedence first                                                         |
 
 ### Errors
 

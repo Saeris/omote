@@ -80,11 +80,16 @@
         "collection": {
           "type": "string",
           "format": "nsid",
-          "description": "The record the value came from, or, when `hidden`, the record whose `null` removed it."
+          "description": "The record the value came from, or, when `hidden`, the record that hides it."
         },
         "hidden": {
           "type": "boolean",
-          "description": "True when a record set the field to `null` over a value one of its bases had, so the app shows nothing."
+          "description": "True when a record hides a value one of its bases had, so the app shows nothing."
+        },
+        "labels": {
+          "type": "array",
+          "description": "The self-labels of the record the value came from, such as a content warning. An app showing the value applies them as if they were on its own record.",
+          "items": { "type": "string", "maxLength": 128 }
         }
       }
     }

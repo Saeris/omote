@@ -4,6 +4,7 @@ import {
   FIELDS,
   IMAGE_TYPES,
   MAX_EXTENDS,
+  MAX_HIDES,
   MAX_IMAGE_BYTES,
   NSID_BASE_PROFILE,
   baseProfileSchema,
@@ -28,36 +29,46 @@ describe("the shared base's lexicon and its schema", () => {
     expect(lexicon.defs.main.key).toBe("literal:self");
   });
 
-  it("declare exactly the shared fields, plus extends and createdAt", () => {
-    expect(Object.keys(properties).sort()).toEqual([...FIELDS, "extends", "createdAt"].sort());
+  it("declare exactly the shared fields, plus what describes the record itself", () => {
+    expect(Object.keys(properties).sort()).toEqual(
+      [...FIELDS, "extends", "hides", "labels", "createdAt"].sort(),
+    );
   });
 
-  it("let every shared field be hidden, and none be required, as a Partial of the shared type", () => {
-    expect(schema.nullable).toEqual([...FIELDS]);
+  it("require no field, so a record can say only what differs", () => {
     expect(schema).not.toHaveProperty("required");
     expect(accepts({})).toBe(true);
+  });
+
+  it("allow null nowhere, since a reader with an app's older lexicon would refuse the whole record", () => {
+    expect(schema).not.toHaveProperty("nullable");
     for (const field of FIELDS) {
-      expect(accepts({ [field]: null })).toBe(true);
+      expect(accepts({ [field]: null })).toBe(false);
     }
   });
 
-  it("keep Bluesky's text limits, since Bluesky's profile is the template", () => {
-    expect(properties.displayName.maxGraphemes).toBe(64);
-    expect(properties.description.maxGraphemes).toBe(256);
-    expect(properties.pronouns.maxGraphemes).toBe(20);
+  it("fix the text limits for good, since a published limit can never change", () => {
+    expect(properties.displayName).toMatchObject({ maxGraphemes: 64, maxLength: 640 });
+    expect(properties.description).toMatchObject({ maxGraphemes: 2000, maxLength: 20_000 });
+    expect(properties.pronouns).toMatchObject({ maxGraphemes: 64, maxLength: 640 });
   });
 
   it.each([
     ["displayName", 64],
-    ["description", 256],
-    ["pronouns", 20],
+    ["description", 2000],
+    ["pronouns", 64],
   ] as const)("agree on how long %s may be", (field, graphemes) => {
     expect(accepts({ [field]: "x".repeat(graphemes) })).toBe(true);
     expect(accepts({ [field]: "x".repeat(graphemes + 1) })).toBe(false);
   });
 
   it("count graphemes, not code units, so an emoji name is not cut short", () => {
-    expect(accepts({ pronouns: "🏳️‍⚧️".repeat(20) })).toBe(true);
+    expect(accepts({ pronouns: "🇯🇵".repeat(64) })).toBe(true);
+  });
+
+  it("count maxLength in bytes as Lexicon does, so we never accept what a PDS or an app would refuse", () => {
+    // 64 graphemes, but 16 bytes each: over the 640 the lexicon allows.
+    expect(accepts({ pronouns: "🏳️‍⚧️".repeat(64) })).toBe(false);
   });
 });
 
@@ -84,6 +95,22 @@ describe("extends", () => {
   });
 });
 
+describe("hides", () => {
+  it("is an open list, so a field shared later can be hidden without a new lexicon", () => {
+    expect(properties.hides.items).not.toHaveProperty("enum");
+    expect(properties.hides.items.knownValues).toEqual([...FIELDS]);
+    expect(accepts({ hides: ["description", "timeZone"] })).toBe(true);
+  });
+
+  it("agrees on how many fields one record may hide", () => {
+    const names = Array.from({ length: MAX_HIDES + 1 }, (_, i) => `field${i}`);
+
+    expect(properties.hides.maxLength).toBe(MAX_HIDES);
+    expect(accepts({ hides: names.slice(0, MAX_HIDES) })).toBe(true);
+    expect(accepts({ hides: names })).toBe(false);
+  });
+});
+
 describe("the template", () => {
   it("accepts a Bluesky profile as it is, since the shapes are the same", () => {
     // Shaped like a real app.bsky.actor.profile record, including fields only Bluesky uses.
@@ -96,6 +123,10 @@ describe("the template", () => {
         ref: { $link: "bafkreibme22gw2h7y2h7tg2fhqotaqjucnbc24deqo72b6mkl2egezxhvy" },
         mimeType: "image/jpeg",
         size: 91_234,
+      },
+      labels: {
+        $type: "com.atproto.label.defs#selfLabels",
+        values: [{ val: "!no-unauthenticated" }],
       },
       pinnedPost: { uri: "at://did:plc:alice/app.bsky.feed.post/3k", cid: "bafyrei" },
       createdAt: "2024-01-01T00:00:00.000Z",

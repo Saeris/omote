@@ -9,18 +9,18 @@ Omote lets each app's profile of an ATProto account build on the account's other
 
 An ATProto account is one identity across every app, but its profile is not. Apps keep their own profile records beside Bluesky's `app.bsky.actor.profile`, and nothing tells the account holder which app reads which.
 
-The apps already agree on the shape of a profile. Grain's profile lexicon, for example, is Bluesky's with three fields removed. What they cannot say is where a value comes from when their own record doesn't have it. So nobody can tell whether changing a display name on Bluesky changes it anywhere else.
+The apps already agree on the shape of a profile. Grain's profile lexicon, for example, uses Bluesky's names, types and limits for the name, bio and avatar. What they cannot say is where a value comes from when their own record doesn't have it. So nobody can tell whether changing a display name on Bluesky changes it anywhere else.
 
 ## How Omote answers it
 
-Omote adds one optional field to an app's own profile record: `extends`, a list of the profile records it builds on.
+Omote adds two optional fields to an app's own profile record: `extends`, a list of the profile records it builds on, and `hides`, a list of the fields it leaves empty on purpose.
 
 ```json title="social.grain.actor.profile/self"
 {
   "$type": "social.grain.actor.profile",
   "extends": ["app.bsky.actor.profile", "social.omote.actor.profile"],
   "displayName": "Alice (photos)",
-  "description": null
+  "hides": ["description"]
 }
 ```
 
@@ -29,9 +29,11 @@ The record resolves the way a `tsconfig.json` resolves its `extends`:
 - later bases win over earlier ones;
 - the record's own fields win over all of them;
 - a field the record leaves out is inherited;
-- `null` hides what the bases say.
+- a field listed in `hides` stays empty, whatever the bases say.
 
 A record takes part by its shape. Fields with Bluesky's names and types are shared, and everything else stays the app's own. No app's lexicon has to reference Omote's.
+
+`extends` is data that readers choose to follow, not a feature of the protocol. An app that hasn't adopted Omote goes on showing its own record, or whatever it showed before.
 
 ## What Omote provides
 
@@ -49,4 +51,5 @@ Profile records are public, like everything else in an ATProto repository. A dif
 - Learn [how profiles extend](/docs/concepts/), including the rules every implementation follows.
 - [Adopt Omote in your app](/docs/guides/adopt/).
 - [Show profiles in your app](/docs/guides/resolve/) with the library.
-- Read the full [specification](https://github.com/Saeris/omote/blob/main/docs/spec.md), including the questions still open for adopting apps.
+- Read the full [specification](https://github.com/Saeris/omote/blob/main/docs/spec.md), including the decisions still open.
+- Test your own implementation against the [conformance cases](/docs/reference/lexicons/#conformance-cases).

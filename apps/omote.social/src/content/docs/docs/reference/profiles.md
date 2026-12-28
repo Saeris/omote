@@ -24,25 +24,26 @@ Resolves the account's identity, reads `collection`'s `self` record and every re
 
 ### Options
 
-| Option           | Type            | Default                                                    | Description                                                                        |
-| ---------------- | --------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `defaultExtends` | `string[]`      | `["app.bsky.actor.profile", "social.omote.actor.profile"]` | The bases to use when the account has no record in `collection`                    |
-| `resolver`       | `ActorResolver` | `defaultResolver()`                                        | Resolves a handle or DID to its DID, handle and server. Reuse one for many lookups |
-| `fetch`          | `typeof fetch`  | `globalThis.fetch`                                         | For proxies, instrumentation or tests                                              |
-| `timeout`        | `number`        | `10000`                                                    | Milliseconds to wait for each network call                                         |
+| Option           | Type            | Default                                                    | Description                                                                                                            |
+| ---------------- | --------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `defaultExtends` | `string[]`      | `["app.bsky.actor.profile", "social.omote.actor.profile"]` | The bases to use when the account has no record in `collection`                                                        |
+| `impliedExtends` | `string[]`      | `[]`                                                       | The bases to use when the account's record has no `extends`, for an app that fell back to them before it adopted Omote |
+| `resolver`       | `ActorResolver` | `defaultResolver()`                                        | Resolves a handle or DID to its DID, handle and server. Reuse one for many lookups                                     |
+| `fetch`          | `typeof fetch`  | `globalThis.fetch`                                         | For proxies, instrumentation or tests                                                                                  |
+| `timeout`        | `number`        | `10000`                                                    | Milliseconds to wait for each network call                                                                             |
 
 ### Result
 
 `ProfileView`:
 
-| Field                                               | Type                             | Description                                                          |
-| --------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------- |
-| `did`, `handle`                                     | `string`                         | Verified in both directions                                          |
-| `collection`                                        | `string`                         | As requested                                                         |
-| `displayName`, `description`, `pronouns`, `website` | `string \| undefined`            | Absent when no record in the chain has a value, or when one hides it |
-| `avatar`, `banner`                                  | `string \| undefined`            | URLs served by the account's own server                              |
-| `sources`                                           | `Partial<Record<Field, Source>>` | The record each field came from, or `{ collection, hidden: true }`   |
-| `chain`                                             | `string[]`                       | The records applied, lowest precedence first                         |
+| Field                                               | Type                             | Description                                                                                                    |
+| --------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `did`, `handle`                                     | `string`                         | Verified in both directions                                                                                    |
+| `collection`                                        | `string`                         | As requested                                                                                                   |
+| `displayName`, `description`, `pronouns`, `website` | `string \| undefined`            | Absent when no record in the chain has a value, or when one hides it                                           |
+| `avatar`, `banner`                                  | `string \| undefined`            | Where the account's own server has the image. Serve it through your own proxy                                  |
+| `sources`                                           | `Partial<Record<Field, Source>>` | The record each field came from, with that record's self-labels in `labels`, or `{ collection, hidden: true }` |
+| `chain`                                             | `string[]`                       | The records applied, lowest precedence first                                                                   |
 
 ### Errors
 
@@ -61,7 +62,7 @@ Resolves the account's identity, reads `collection`'s `self` record and every re
 resolveProfile(records: ReadonlyMap<string, unknown>, collection: string, options?: ResolveOptions): Resolved
 ```
 
-Applies the same rules as `getProfile()` to records you already have. `records` maps each collection to its `self` record; a collection missing from the map has no record. Takes the `defaultExtends` option.
+Applies the same rules as `getProfile()` to records you already have. `records` maps each collection to its `self` record; a collection missing from the map has no record. Takes the `defaultExtends` and `impliedExtends` options.
 
 Returns `{ fields, sources, chain }`. Images in `fields` are blob references rather than URLs; turn them into URLs with `blobUrl()`.
 
@@ -79,7 +80,7 @@ Fetches exactly the records a chain reaches, a level at a time so that bases at 
 readProfileRecord(value: unknown): ProfileRecord
 ```
 
-Reads one record for the parts inheritance uses: its shared fields (a value, or `null` to hide) and its bases. Other apps' records follow their own lexicons, so it reads by shape and ignores anything else, rather than failing the record.
+Reads one record for the parts inheritance uses: the shared `fields` it sets, the ones it `hides`, its bases in `extends` (`undefined` when it doesn't say) and its self-`labels`. Other apps' records follow their own lexicons, so it reads by shape and ignores anything else, rather than failing the record.
 
 ## `blobUrl()`
 

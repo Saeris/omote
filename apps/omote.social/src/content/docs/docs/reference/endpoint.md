@@ -20,6 +20,8 @@ GET https://omote.social/xrpc/social.omote.getProfile?actor=alice.example.com&co
 | `actor`      | Yes      | A handle or DID                     |
 | `collection` | Yes      | The app's profile record collection |
 
+It uses the default bases, and no implied ones, since it can't know what an app fell back to before.
+
 Any origin may call it. Responses may be cached for up to 60 seconds, so a change to a profile shows within a minute.
 
 ## Response
