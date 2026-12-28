@@ -133,8 +133,10 @@ export const toRecord = (
     else delete record.hides;
   }
 
-  // Written even when empty: a record without `extends` hasn't said, and its app may then fall back as it did before it adopted.
-  if (shape.extends) record.extends = basesFor(values, existing);
+  // A record without `extends` hasn't said, and its app may fall back to bases only it knows. An empty list would end that, so it's written for a new record and never added to one that was silent.
+  const bases = basesFor(values, existing);
+  const wasSilent = existing !== undefined && !Array.isArray(existing.extends);
+  if (shape.extends && (bases.length > 0 || !wasSilent)) record.extends = bases;
 
   if (shape.createdAt && typeof record.createdAt !== "string") {
     record.createdAt = now();

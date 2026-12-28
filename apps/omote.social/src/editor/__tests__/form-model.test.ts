@@ -171,6 +171,13 @@ describe("saving a profile", () => {
     expect(record).not.toHaveProperty("hides");
   });
 
+  it("leaves a record that doesn't say what it extends silent, so its app can go on falling back as it did", () => {
+    const existing = { $type: BASE, displayName: "Alice" };
+    expect(toRecord(toForm(existing, base), existing, BASE, base, NOW)).not.toHaveProperty(
+      "extends",
+    );
+  });
+
   it("writes extends only for an app whose lexicon has it, and says so when there are no bases", () => {
     expect(toRecord(values({}), undefined, NPMX, npmx, NOW)).not.toHaveProperty("extends");
     expect(toRecord(values({}, false), undefined, BASE, base, NOW).extends).toEqual([]);
