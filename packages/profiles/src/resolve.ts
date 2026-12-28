@@ -16,10 +16,14 @@ export type Value = string | Blob;
 
 /** One profile record, as inheritance sees it. */
 export interface ProfileRecord {
-  /** The shared fields this record sets (a value) or hides (`null`). A field it is silent about is absent. */
-  readonly fields: Partial<Record<Field, Value | null>>;
-  /** Its bases, in order. Empty for a root. */
-  readonly extends: readonly string[];
+  /** The shared fields this record sets. */
+  readonly fields: Partial<Record<Field, Value>>;
+  /** The shared fields it leaves empty on purpose, whatever its bases say. */
+  readonly hides: readonly Field[];
+  /** Its bases, in order. `undefined` when the record doesn't say, which is not the same as saying it has none. */
+  readonly extends: readonly string[] | undefined;
+  /** Its self-labels, which go with any value taken from it. */
+  readonly labels: readonly string[];
 }
 
 export interface Resolved {
@@ -32,6 +36,12 @@ export interface Resolved {
 export interface ResolveOptions {
   /** The bases to use when the record being resolved doesn't exist. Default: Bluesky's profile, then the shared base. */
   readonly defaultExtends?: readonly string[];
+  /**
+   * The bases to use when the record being resolved exists but has no `extends`. Default: none.
+   *
+   * For an app that fell back to another profile before it adopted `extends`. Its older records don't say so, and only their owners can rewrite them, so without this everyone who hasn't saved since would lose what they inherited.
+   */
+  readonly impliedExtends?: readonly string[];
 }
 
 /** What an app should assume for someone who has no record of its own yet: Bluesky's profile, then the shared base if they have one. */
@@ -42,12 +52,12 @@ export const MAX_DEPTH = 8;
 export const MAX_RECORDS = 16;
 
 const readText = (value: unknown) =>
-  value === null ? null : typeof value === "string" && value.trim() !== "" ? value : undefined;
+  typeof value === "string" && value.trim() !== "" ? value : undefined;
 
 /** Only a web link: a website is shown as a link, and `javascript:` in someone's record must not become one. */
 const readWebsite = (value: unknown) => {
   const text = readText(value);
-  if (typeof text !== "string") return text;
+  if (text === undefined) return undefined;
   try {
     return ["http:", "https:"].includes(new URL(text).protocol) ? text : undefined;
   } catch {
@@ -56,12 +66,21 @@ const readWebsite = (value: unknown) => {
 };
 
 const readImage = (value: unknown) => {
-  if (value === null) return null;
   const parsed = v.safeParse(blobSchema, value);
-  return parsed.success ? parsed.output : undefined;
+  return parsed.success && parsed.output.mimeType.startsWith("image/") ? parsed.output : undefined;
 };
 
-const READERS: Record<Field, (value: unknown) => Value | null | undefined> = {
+const readLabels = (value: unknown): string[] => {
+  const parsed = v.safeParse(v.object({ values: v.array(v.unknown()) }), value);
+  if (!parsed.success) return [];
+  const names = parsed.output.values.flatMap((label) => {
+    const one = v.safeParse(v.object({ val: v.string() }), label);
+    return one.success ? [one.output.val] : [];
+  });
+  return [...new Set(names)];
+};
+
+const READERS: Record<Field, (value: unknown) => Value | undefined> = {
   displayName: readText,
   description: readText,
   pronouns: readText,
@@ -73,30 +92,74 @@ const READERS: Record<Field, (value: unknown) => Value | null | undefined> = {
 /**
  * A profile record from any app, read field by field.
  *
- * Structural, as TypeScript checks an object against `Partial<Profile>`: a field takes part when it has a shared name and the shared type, and anything else is ignored rather than failing the record. A blank string is absent, because Bluesky writes `displayName: ""` when a name is cleared.
+ * Structural, as TypeScript checks an object against `Partial<Profile>`: a field takes part when it has a shared name and the shared type, and anything else is ignored rather than failing the record. A blank string is absent, because Bluesky writes `displayName: ""` when a name is cleared. A `null` hides the field, as the first draft wrote it: records written then still mean what their owners meant.
  */
 export const readProfileRecord = (value: unknown): ProfileRecord => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return { fields: {}, extends: [] };
+    return { fields: {}, hides: [], extends: undefined, labels: [] };
   }
 
   const record = value as Record<string, unknown>;
-  const fields: Partial<Record<Field, Value | null>> = {};
+  const listed: unknown[] = Array.isArray(record.hides) ? record.hides : [];
+  const fields: Partial<Record<Field, Value>> = {};
   for (const field of FIELDS) {
     const read = READERS[field](record[field]);
     if (read !== undefined) fields[field] = read;
   }
 
-  const bases = Array.isArray(record.extends)
-    ? [...new Set(record.extends.filter((entry): entry is string => isNsid(entry)))]
-    : [];
+  return {
+    fields,
+    hides: FIELDS.filter((field) => listed.includes(field) || record[field] === null),
+    extends: Array.isArray(record.extends)
+      ? [...new Set(record.extends.filter((entry): entry is string => isNsid(entry)))].slice(
+          0,
+          MAX_EXTENDS,
+        )
+      : undefined,
+    labels: readLabels(record.labels),
+  };
+};
 
-  return { fields, extends: bases.slice(0, MAX_EXTENDS) };
+/** The bases to follow from one record. Only the record being resolved may have the app's own bases stand in for what it doesn't say: any other record is read as it is, because its app isn't here to ask. */
+const basesOf = (raw: unknown, isStart: boolean, options: ResolveOptions): readonly string[] =>
+  raw === undefined
+    ? isStart
+      ? (options.defaultExtends ?? DEFAULT_EXTENDS)
+      : []
+    : (readProfileRecord(raw).extends ?? (isStart ? (options.impliedExtends ?? []) : []));
+
+/** Adds the bases of one level to the names found so far, stopping at `MAX_RECORDS`, and returns the ones that are new. */
+const discover = (found: Set<string>, bases: readonly string[]): string[] => {
+  const next: string[] = [];
+  for (const base of bases) {
+    if (!found.has(base) && found.size < MAX_RECORDS) {
+      found.add(base);
+      next.push(base);
+    }
+  }
+  return next;
 };
 
 interface Layer extends ProfileRecord {
   readonly collection: string;
 }
+
+/** The collections a chain reaches, found level by level, so that the limits keep the same records whether they were read beforehand or are being fetched. */
+const reach = (
+  records: ReadonlyMap<string, unknown>,
+  collection: string,
+  options: ResolveOptions,
+): ReadonlySet<string> => {
+  const found = new Set([collection]);
+  let frontier = [collection];
+  for (let depth = 0; frontier.length > 0 && depth < MAX_DEPTH; depth += 1) {
+    frontier = discover(
+      found,
+      frontier.flatMap((current) => basesOf(records.get(current), depth === 0, options)),
+    );
+  }
+  return found;
+};
 
 /**
  * The chain, lowest precedence first: each record after all of its bases, and each only once.
@@ -106,46 +169,42 @@ interface Layer extends ProfileRecord {
 const linearize = (
   records: ReadonlyMap<string, unknown>,
   collection: string,
-  defaultExtends: readonly string[],
+  options: ResolveOptions,
 ): Layer[] => {
+  const reached = reach(records, collection, options);
   const layers: Layer[] = [];
   const visited = new Set<string>();
 
-  const visit = (current: string, depth: number) => {
-    if (visited.has(current) || depth > MAX_DEPTH || visited.size >= MAX_RECORDS) return;
+  const visit = (current: string) => {
+    if (visited.has(current) || !reached.has(current)) return;
     visited.add(current);
 
     const raw = records.get(current);
-    if (raw === undefined && depth > 0) return;
-
-    const record =
-      raw === undefined ? { fields: {}, extends: defaultExtends } : readProfileRecord(raw);
-    for (const base of record.extends) visit(base, depth + 1);
-    if (raw !== undefined) layers.push({ collection: current, ...record });
+    for (const base of basesOf(raw, current === collection, options)) visit(base);
+    if (raw !== undefined) layers.push({ collection: current, ...readProfileRecord(raw) });
   };
 
-  visit(collection, 0);
+  visit(collection);
   return layers;
 };
 
-/** Folds the chain: a value replaces what came before, `null` removes it, and silence changes nothing. */
+/** Folds the chain. Each record first hides what it hides, then sets what it sets, so a record's own value shows even if it also lists the field in `hides`. */
 const fold = (layers: readonly Layer[]): Resolved => {
   const fields: Partial<Record<Field, Value>> = {};
   const sources: Partial<Record<Field, Source>> = {};
 
-  for (const { collection, fields: own } of layers) {
+  for (const { collection, fields: own, hides, labels } of layers) {
+    for (const field of hides) {
+      // Hiding only means something when there was a value to hide.
+      if (sources[field] === undefined) continue;
+      delete fields[field];
+      sources[field] = { collection, hidden: true };
+    }
     for (const field of FIELDS) {
       const value = own[field];
       if (value === undefined) continue;
-
-      if (value !== null) {
-        fields[field] = value;
-        sources[field] = { collection };
-      } else if (fields[field] !== undefined || sources[field]?.hidden) {
-        // Hiding only means something when there was a value to hide.
-        delete fields[field];
-        sources[field] = { collection, hidden: true };
-      }
+      fields[field] = value;
+      sources[field] = { collection, ...(labels.length > 0 && { labels }) };
     }
   }
 
@@ -161,7 +220,7 @@ export const resolveProfile = (
   records: ReadonlyMap<string, unknown>,
   collection: string,
   options: ResolveOptions = {},
-): Resolved => fold(linearize(records, collection, options.defaultExtends ?? DEFAULT_EXTENDS));
+): Resolved => fold(linearize(records, collection, options));
 
 /**
  * Reads `collection`'s record and every record its chain reaches, a level at a time so that bases at the same depth load together.
@@ -174,32 +233,19 @@ export const loadChain = async (
   options: ResolveOptions = {},
 ): Promise<Map<string, unknown>> => {
   const records = new Map<string, unknown>();
-  const seen = new Set([collection]);
+  const found = new Set([collection]);
   let frontier = [collection];
 
-  for (let depth = 0; frontier.length > 0 && depth <= MAX_DEPTH; depth += 1) {
+  for (let depth = 0; frontier.length > 0; depth += 1) {
     const loaded = await Promise.all(frontier.map(load));
-    const next: string[] = [];
-
     frontier.forEach((current, index) => {
-      const raw = loaded[index];
-      if (raw !== undefined) records.set(current, raw);
-
-      const bases =
-        raw !== undefined
-          ? readProfileRecord(raw).extends
-          : depth === 0
-            ? (options.defaultExtends ?? DEFAULT_EXTENDS)
-            : [];
-      for (const base of bases) {
-        if (!seen.has(base) && seen.size < MAX_RECORDS) {
-          seen.add(base);
-          next.push(base);
-        }
-      }
+      if (loaded[index] !== undefined) records.set(current, loaded[index]);
     });
-
-    frontier = next;
+    if (depth === MAX_DEPTH) break;
+    frontier = discover(
+      found,
+      loaded.flatMap((raw) => basesOf(raw, depth === 0, options)),
+    );
   }
 
   return records;

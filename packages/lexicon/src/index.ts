@@ -28,6 +28,9 @@ export type Field = (typeof FIELDS)[number];
 /** How many bases one record may name. */
 export const MAX_EXTENDS = 8;
 
+/** How many fields one record may hide. Far more than there are shared fields, because a published limit can never be raised and more fields may be shared later. */
+export const MAX_HIDES = 32;
+
 /** A collection's NSID, e.g. `app.bsky.actor.profile`. */
 export const nsidSchema = v.pipe(
   v.string(),
@@ -83,34 +86,44 @@ const imageSchema = v.pipe(
   v.check((blob) => blob.size <= MAX_IMAGE_BYTES, "Images must be 10 MB or smaller"),
 );
 
-const text = (graphemes: number, length: number) =>
-  v.pipe(v.string(), v.maxGraphemes(graphemes), v.maxLength(length));
+/** Lexicon counts `maxLength` in UTF-8 bytes, not in the UTF-16 units JavaScript's `length` gives. */
+const text = (graphemes: number, bytes: number) =>
+  v.pipe(v.string(), v.maxGraphemes(graphemes), v.maxBytes(bytes));
 
-/** A shared field: absent inherits, `null` hides what the bases say. */
-const shared = <T extends v.GenericSchema>(schema: T) => v.optional(v.nullable(schema));
+/** Self-labels, as `com.atproto.label.defs#selfLabels` shapes them. */
+const selfLabelsSchema = v.looseObject({
+  $type: v.literal("com.atproto.label.defs#selfLabels"),
+  values: v.array(v.looseObject({ val: v.pipe(v.string(), v.maxBytes(128)) })),
+});
 
 /**
  * `social.omote.actor.profile`: the shared base, and the template apps copy.
+ *
+ * For checking a record before it is written, so it refuses the `null` earlier drafts used to hide a field: `hides` replaced it. To read a record someone else wrote, use `readProfileRecord` from `@omote-social/profiles`, which is lenient.
  *
  * Loose, so a record written by a newer version of this lexicon keeps the fields this one doesn't know when it is parsed and written back.
  */
 export const baseProfileSchema = v.looseObject({
   extends: v.optional(v.pipe(v.array(nsidSchema), v.maxLength(MAX_EXTENDS))),
-  displayName: shared(text(64, 640)),
-  description: shared(text(256, 2560)),
-  pronouns: shared(text(20, 200)),
-  website: shared(v.pipe(v.string(), v.url())),
-  avatar: shared(imageSchema),
-  banner: shared(imageSchema),
+  hides: v.optional(v.pipe(v.array(v.pipe(v.string(), v.maxBytes(128))), v.maxLength(MAX_HIDES))),
+  displayName: v.optional(text(64, 640)),
+  description: v.optional(text(2000, 20_000)),
+  pronouns: v.optional(text(64, 640)),
+  website: v.optional(v.pipe(v.string(), v.url())),
+  avatar: v.optional(imageSchema),
+  banner: v.optional(imageSchema),
+  labels: v.optional(selfLabelsSchema),
   createdAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
 });
 
 export type BaseProfile = v.InferOutput<typeof baseProfileSchema>;
 
-/** `social.omote.getProfile#source`: the record a field came from, or the one whose `null` hid it. */
+/** `social.omote.getProfile#source`: the record a field came from, or the one that hides it. */
 export interface Source {
   readonly collection: string;
   readonly hidden?: true;
+  /** The self-labels of the record the value came from. Absent when it has none. */
+  readonly labels?: readonly string[];
 }
 
 /** `social.omote.getProfile#profileView`. */

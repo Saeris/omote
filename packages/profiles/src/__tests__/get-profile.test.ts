@@ -22,7 +22,7 @@ describe("getProfile", () => {
       ...profile(GRAIN, {
         extends: ["app.bsky.actor.profile", "social.omote.actor.profile"],
         displayName: "Alice M.",
-        description: null,
+        hides: ["description"],
       }),
     };
 

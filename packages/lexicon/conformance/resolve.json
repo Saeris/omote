@@ -1,0 +1,1221 @@
+{
+  "description": "What every Omote reader must answer. Each case gives the records an account holds, by collection, and the profile they make in `collection`. `defaultExtends` and `impliedExtends` are the app's own bases, when a case sets them. See docs/spec.md; `section` says where.",
+  "version": 2,
+  "cases": [
+    {
+      "section": "6.4",
+      "name": "own value wins",
+      "why": "An app's own record holds what differs there, so it wins over every base.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice",
+          "description": "Lager brewer.",
+          "website": "https://alice.example"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "displayName": "Alice (photos)"
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice (photos)",
+          "description": "Lager brewer.",
+          "website": "https://alice.example"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.grain.actor.profile"
+          },
+          "description": {
+            "collection": "app.bsky.actor.profile"
+          },
+          "website": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "6.4",
+      "name": "later base wins",
+      "why": "Order in `extends` is how a person or an app says which base matters more.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice",
+          "description": "Lager brewer.",
+          "website": "https://alice.example"
+        },
+        "social.omote.actor.profile": {
+          "displayName": "Alice Mori"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile", "social.omote.actor.profile"]
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice Mori",
+          "description": "Lager brewer.",
+          "website": "https://alice.example"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.omote.actor.profile"
+          },
+          "description": {
+            "collection": "app.bsky.actor.profile"
+          },
+          "website": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": [
+          "app.bsky.actor.profile",
+          "social.omote.actor.profile",
+          "social.grain.actor.profile"
+        ]
+      }
+    },
+    {
+      "section": "6.4",
+      "name": "bases of bases",
+      "why": "A shared base can itself start from another profile.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice",
+          "description": "Lager brewer.",
+          "website": "https://alice.example"
+        },
+        "social.omote.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "displayName": "Alice Mori"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["social.omote.actor.profile"]
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice Mori",
+          "description": "Lager brewer.",
+          "website": "https://alice.example"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.omote.actor.profile"
+          },
+          "description": {
+            "collection": "app.bsky.actor.profile"
+          },
+          "website": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": [
+          "app.bsky.actor.profile",
+          "social.omote.actor.profile",
+          "social.grain.actor.profile"
+        ]
+      }
+    },
+    {
+      "section": "6.3",
+      "name": "a base reached twice applies once",
+      "why": "Bluesky is listed last, but the shared base was built on it to override it. Applying it again would undo that.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice"
+        },
+        "social.omote.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "displayName": "Alice Mori"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["social.omote.actor.profile", "app.bsky.actor.profile"]
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice Mori"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.omote.actor.profile"
+          }
+        },
+        "chain": [
+          "app.bsky.actor.profile",
+          "social.omote.actor.profile",
+          "social.grain.actor.profile"
+        ]
+      }
+    },
+    {
+      "section": "6.3",
+      "name": "a cycle ends",
+      "why": "Two records may name each other, by mistake or on purpose, and a reader must still finish.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "social.omote.actor.profile": {
+          "extends": ["social.grain.actor.profile"],
+          "displayName": "Alice Mori"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["social.omote.actor.profile"],
+          "pronouns": "she/her"
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice Mori",
+          "pronouns": "she/her"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.omote.actor.profile"
+          },
+          "pronouns": {
+            "collection": "social.grain.actor.profile"
+          }
+        },
+        "chain": ["social.omote.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "6.3",
+      "name": "a record that names itself",
+      "why": "The same, with one record.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "social.grain.actor.profile": {
+          "extends": ["social.grain.actor.profile"],
+          "displayName": "Alice"
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.grain.actor.profile"
+          }
+        },
+        "chain": ["social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.1",
+      "name": "a missing base is skipped",
+      "why": "Naming the shared base must cost nothing for someone who has none.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile", "social.omote.actor.profile"]
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.1",
+      "name": "an empty extends inherits nothing",
+      "why": "The person, or their app, has said this profile stands alone.",
+      "collection": "social.grain.actor.profile",
+      "impliedExtends": ["app.bsky.actor.profile"],
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice",
+          "description": "Lager brewer.",
+          "website": "https://alice.example"
+        },
+        "social.grain.actor.profile": {
+          "extends": [],
+          "displayName": "Alice"
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.grain.actor.profile"
+          }
+        },
+        "chain": ["social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.2",
+      "name": "no extends inherits nothing by default",
+      "why": "A reader never guesses that an app falls back to another profile.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice",
+          "description": "Lager brewer.",
+          "website": "https://alice.example"
+        },
+        "social.grain.actor.profile": {
+          "displayName": "Alice"
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.grain.actor.profile"
+          }
+        },
+        "chain": ["social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.2",
+      "name": "implied bases stand in for a missing extends",
+      "why": "An app that fell back to Bluesky before it adopted keeps doing so for records nobody has saved since.",
+      "collection": "social.grain.actor.profile",
+      "impliedExtends": ["app.bsky.actor.profile"],
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice",
+          "description": "Lager brewer."
+        },
+        "social.grain.actor.profile": {
+          "displayName": "Alice (photos)"
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice (photos)",
+          "description": "Lager brewer."
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.grain.actor.profile"
+          },
+          "description": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.2",
+      "name": "implied bases are only for the starting record",
+      "why": "The shared base doesn't say what it builds on, and Grain can't speak for it.",
+      "collection": "social.grain.actor.profile",
+      "impliedExtends": ["app.bsky.actor.profile"],
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice",
+          "description": "Lager brewer."
+        },
+        "social.omote.actor.profile": {
+          "displayName": "Alice Mori"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["social.omote.actor.profile"]
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice Mori"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.omote.actor.profile"
+          }
+        },
+        "chain": ["social.omote.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.2",
+      "name": "a missing starting record uses the default",
+      "why": "Someone who has never opened the app still has a face in it.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice"
+        },
+        "social.omote.actor.profile": {
+          "displayName": "Alice Mori"
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice Mori"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.omote.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.omote.actor.profile"]
+      }
+    },
+    {
+      "section": "5.2",
+      "name": "an app may choose another default",
+      "why": "A professional app may not want a social profile as its starting point.",
+      "collection": "social.grain.actor.profile",
+      "defaultExtends": ["social.omote.actor.profile"],
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice"
+        },
+        "social.omote.actor.profile": {
+          "displayName": "Alice Mori"
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice Mori"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.omote.actor.profile"
+          }
+        },
+        "chain": ["social.omote.actor.profile"]
+      }
+    },
+    {
+      "section": "5.2",
+      "name": "no records at all",
+      "why": "The account is then shown by its handle. This is an answer, not an error.",
+      "collection": "social.grain.actor.profile",
+      "records": {},
+      "expect": {
+        "fields": {},
+        "sources": {},
+        "chain": []
+      }
+    },
+    {
+      "section": "5.3",
+      "name": "hides removes what the bases give",
+      "why": "Keeping a Bluesky bio out of one app matters as much as having a different name there.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice",
+          "description": "Lager brewer.",
+          "website": "https://alice.example"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "hides": ["description"]
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice",
+          "website": "https://alice.example"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "app.bsky.actor.profile"
+          },
+          "description": {
+            "collection": "social.grain.actor.profile",
+            "hidden": true
+          },
+          "website": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.3",
+      "name": "a record's own value shows although it hides the field",
+      "why": "`hides` is about what is inherited. An app that sets a name without clearing an old entry still shows the name.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "hides": ["displayName"],
+          "displayName": "Alice M."
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice M."
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.grain.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.3",
+      "name": "an unreadable own value leaves the field hidden",
+      "why": "A blank string is not a value, so it doesn't undo `hides`.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "hides": ["displayName"],
+          "displayName": " "
+        }
+      },
+      "expect": {
+        "fields": {},
+        "sources": {
+          "displayName": {
+            "collection": "social.grain.actor.profile",
+            "hidden": true
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.3",
+      "name": "a later record's value ends the hiding",
+      "why": "Hidden everywhere, but the person wrote something for this app.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "description": "Lager brewer."
+        },
+        "social.omote.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "hides": ["description"]
+        },
+        "social.grain.actor.profile": {
+          "extends": ["social.omote.actor.profile"],
+          "description": "Film photos."
+        }
+      },
+      "expect": {
+        "fields": {
+          "description": "Film photos."
+        },
+        "sources": {
+          "description": {
+            "collection": "social.grain.actor.profile"
+          }
+        },
+        "chain": [
+          "app.bsky.actor.profile",
+          "social.omote.actor.profile",
+          "social.grain.actor.profile"
+        ]
+      }
+    },
+    {
+      "section": "5.3",
+      "name": "a later base's value ends the hiding",
+      "why": "The same rule between bases: the later one wins, whether it sets or hides.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "description": "Lager brewer."
+        },
+        "social.omote.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "hides": ["description"]
+        },
+        "sh.tangled.actor.profile": {
+          "description": "Rust and yeast."
+        },
+        "social.grain.actor.profile": {
+          "extends": ["social.omote.actor.profile", "sh.tangled.actor.profile"]
+        }
+      },
+      "expect": {
+        "fields": {
+          "description": "Rust and yeast."
+        },
+        "sources": {
+          "description": {
+            "collection": "sh.tangled.actor.profile"
+          }
+        },
+        "chain": [
+          "app.bsky.actor.profile",
+          "social.omote.actor.profile",
+          "sh.tangled.actor.profile",
+          "social.grain.actor.profile"
+        ]
+      }
+    },
+    {
+      "section": "5.3",
+      "name": "the last record to hide a field is its source",
+      "why": "That is the record to change to show it again.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "description": "Lager brewer."
+        },
+        "social.omote.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "hides": ["description"]
+        },
+        "social.grain.actor.profile": {
+          "extends": ["social.omote.actor.profile"],
+          "hides": ["description"]
+        }
+      },
+      "expect": {
+        "fields": {},
+        "sources": {
+          "description": {
+            "collection": "social.grain.actor.profile",
+            "hidden": true
+          }
+        },
+        "chain": [
+          "app.bsky.actor.profile",
+          "social.omote.actor.profile",
+          "social.grain.actor.profile"
+        ]
+      }
+    },
+    {
+      "section": "5.3",
+      "name": "hiding a field nobody set",
+      "why": "There was nothing to hide, so there is nothing to report.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "hides": ["pronouns"]
+        }
+      },
+      "expect": {
+        "fields": {},
+        "sources": {},
+        "chain": ["social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.3",
+      "name": "unknown names in hides",
+      "why": "A newer app may hide a field this reader has never heard of. The names it does know still work.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice",
+          "description": "Lager brewer."
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "hides": ["timeZone", 7, "description", "description"]
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "app.bsky.actor.profile"
+          },
+          "description": {
+            "collection": "social.grain.actor.profile",
+            "hidden": true
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.3",
+      "name": "a hides that is not a list",
+      "why": "Read as if it were absent, like any malformed field.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "hides": "displayName"
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.4",
+      "name": "null hides, as the first draft wrote it",
+      "why": "Records from the first draft exist, and what their owners hid must stay hidden.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice",
+          "description": "Lager brewer."
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "description": null
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "app.bsky.actor.profile"
+          },
+          "description": {
+            "collection": "social.grain.actor.profile",
+            "hidden": true
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "4.2",
+      "name": "other names never take part",
+      "why": "Sifa's `about` may mean a bio, but matching by meaning would need every reader to hold the same list.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "social.grain.actor.profile": {
+          "about": "A decade of design systems.",
+          "cameraGear": ["X100VI"],
+          "displayName": "Alice"
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "social.grain.actor.profile"
+          }
+        },
+        "chain": ["social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "4.2",
+      "name": "a shared name with another type is ignored",
+      "why": "One malformed field costs that field, not the profile.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "social.grain.actor.profile": {
+          "displayName": 42,
+          "avatar": "https://alice.example/a.png",
+          "description": "Still read."
+        }
+      },
+      "expect": {
+        "fields": {
+          "description": "Still read."
+        },
+        "sources": {
+          "description": {
+            "collection": "social.grain.actor.profile"
+          }
+        },
+        "chain": ["social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "4.2",
+      "name": "a blank string is absent",
+      "why": "Bluesky writes an empty name when a name is cleared, and that must not blank out a base's.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "displayName": "  "
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "4.2",
+      "name": "a value longer than the app allows is still inherited, whole",
+      "why": "Limits belong to the record a value was written in. Shortening is for display.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "social.omote.actor.profile": {
+          "pronouns": "she/her or they/them, either is fine"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["social.omote.actor.profile"]
+        }
+      },
+      "expect": {
+        "fields": {
+          "pronouns": "she/her or they/them, either is fine"
+        },
+        "sources": {
+          "pronouns": {
+            "collection": "social.omote.actor.profile"
+          }
+        },
+        "chain": ["social.omote.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "4.2",
+      "name": "a website that is not a web link is absent",
+      "why": "It will be shown as a link, and a script must never become one.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "website": "https://alice.example"
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "website": "javascript:alert(1)"
+        }
+      },
+      "expect": {
+        "fields": {
+          "website": "https://alice.example"
+        },
+        "sources": {
+          "website": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "4.2",
+      "name": "an image that is not an image is absent",
+      "why": "A blob can hold anything, and an avatar must be a picture.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "avatar": {
+            "$type": "blob",
+            "ref": {
+              "$link": "bafkreibme22gw2h7y2h7tg2fhqotaqjucnbc24deqo72b6mkl2egezxhvy"
+            },
+            "mimeType": "image/jpeg",
+            "size": 1234
+          }
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "avatar": {
+            "$type": "blob",
+            "ref": {
+              "$link": "bafkreibme22gw2h7y2h7tg2fhqotaqjucnbc24deqo72b6mkl2egezxhvy"
+            },
+            "mimeType": "video/mp4",
+            "size": 1234
+          }
+        }
+      },
+      "expect": {
+        "fields": {
+          "avatar": {
+            "$type": "blob",
+            "ref": {
+              "$link": "bafkreibme22gw2h7y2h7tg2fhqotaqjucnbc24deqo72b6mkl2egezxhvy"
+            },
+            "mimeType": "image/jpeg",
+            "size": 1234
+          }
+        },
+        "sources": {
+          "avatar": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "4.3",
+      "name": "self-labels go with the value",
+      "why": "An avatar its owner marked as sensitive on Bluesky is the same picture in Grain.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "avatar": {
+            "$type": "blob",
+            "ref": {
+              "$link": "bafkreibme22gw2h7y2h7tg2fhqotaqjucnbc24deqo72b6mkl2egezxhvy"
+            },
+            "mimeType": "image/jpeg",
+            "size": 1234
+          },
+          "displayName": "Alice",
+          "labels": {
+            "$type": "com.atproto.label.defs#selfLabels",
+            "values": [
+              {
+                "val": "sexual"
+              }
+            ]
+          }
+        },
+        "social.grain.actor.profile": {
+          "extends": ["app.bsky.actor.profile"],
+          "displayName": "Alice (photos)"
+        }
+      },
+      "expect": {
+        "fields": {
+          "avatar": {
+            "$type": "blob",
+            "ref": {
+              "$link": "bafkreibme22gw2h7y2h7tg2fhqotaqjucnbc24deqo72b6mkl2egezxhvy"
+            },
+            "mimeType": "image/jpeg",
+            "size": 1234
+          },
+          "displayName": "Alice (photos)"
+        },
+        "sources": {
+          "avatar": {
+            "collection": "app.bsky.actor.profile",
+            "labels": ["sexual"]
+          },
+          "displayName": {
+            "collection": "social.grain.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.1",
+      "name": "entries that are not collections are ignored",
+      "why": "A profile only ever builds on the same account's records, so links to others do nothing.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice"
+        },
+        "social.grain.actor.profile": {
+          "extends": [
+            "at://did:plc:bob/app.bsky.actor.profile/self",
+            "not an nsid",
+            7,
+            "app.bsky.actor.profile",
+            "app.bsky.actor.profile"
+          ]
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Alice"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "app.bsky.actor.profile"
+          }
+        },
+        "chain": ["app.bsky.actor.profile", "social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.1",
+      "name": "an extends that is not a list",
+      "why": "Read as if it were absent.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "app.bsky.actor.profile": {
+          "displayName": "Alice"
+        },
+        "social.grain.actor.profile": {
+          "extends": "app.bsky.actor.profile",
+          "description": "Film photos."
+        }
+      },
+      "expect": {
+        "fields": {
+          "description": "Film photos."
+        },
+        "sources": {
+          "description": {
+            "collection": "social.grain.actor.profile"
+          }
+        },
+        "chain": ["social.grain.actor.profile"]
+      }
+    },
+    {
+      "section": "5.1",
+      "name": "only the first eight bases count",
+      "why": "A list over the limit is invalid, and every reader must cut it at the same place.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "com.example0.profile": {
+          "displayName": "Name 0"
+        },
+        "com.example1.profile": {
+          "displayName": "Name 1"
+        },
+        "com.example2.profile": {
+          "displayName": "Name 2"
+        },
+        "com.example3.profile": {
+          "displayName": "Name 3"
+        },
+        "com.example4.profile": {
+          "displayName": "Name 4"
+        },
+        "com.example5.profile": {
+          "displayName": "Name 5"
+        },
+        "com.example6.profile": {
+          "displayName": "Name 6"
+        },
+        "com.example7.profile": {
+          "displayName": "Name 7"
+        },
+        "com.example8.profile": {
+          "displayName": "Name 8"
+        },
+        "social.grain.actor.profile": {
+          "extends": [
+            "com.example0.profile",
+            "com.example1.profile",
+            "com.example2.profile",
+            "com.example3.profile",
+            "com.example4.profile",
+            "com.example5.profile",
+            "com.example6.profile",
+            "com.example7.profile",
+            "com.example8.profile"
+          ]
+        }
+      },
+      "expect": {
+        "fields": {
+          "displayName": "Name 7"
+        },
+        "sources": {
+          "displayName": {
+            "collection": "com.example7.profile"
+          }
+        },
+        "chain": [
+          "com.example0.profile",
+          "com.example1.profile",
+          "com.example2.profile",
+          "com.example3.profile",
+          "com.example4.profile",
+          "com.example5.profile",
+          "com.example6.profile",
+          "com.example7.profile",
+          "social.grain.actor.profile"
+        ]
+      }
+    },
+    {
+      "section": "6.2",
+      "name": "a chain is followed eight levels down",
+      "why": "Bounds what a hostile or broken chain can make a reader fetch.",
+      "collection": "com.example0.profile",
+      "records": {
+        "com.example0.profile": {
+          "extends": ["com.example1.profile"]
+        },
+        "com.example1.profile": {
+          "extends": ["com.example2.profile"]
+        },
+        "com.example2.profile": {
+          "extends": ["com.example3.profile"]
+        },
+        "com.example3.profile": {
+          "extends": ["com.example4.profile"]
+        },
+        "com.example4.profile": {
+          "extends": ["com.example5.profile"]
+        },
+        "com.example5.profile": {
+          "extends": ["com.example6.profile"]
+        },
+        "com.example6.profile": {
+          "extends": ["com.example7.profile"]
+        },
+        "com.example7.profile": {
+          "extends": ["com.example8.profile"]
+        },
+        "com.example8.profile": {
+          "extends": ["com.example9.profile"],
+          "description": "Just in reach."
+        },
+        "com.example9.profile": {
+          "extends": ["com.example10.profile"],
+          "displayName": "Too deep"
+        },
+        "com.example10.profile": {
+          "extends": ["com.example11.profile"]
+        },
+        "com.example11.profile": {
+          "extends": ["com.example12.profile"]
+        }
+      },
+      "expect": {
+        "fields": {
+          "description": "Just in reach."
+        },
+        "sources": {
+          "description": {
+            "collection": "com.example8.profile"
+          }
+        },
+        "chain": [
+          "com.example8.profile",
+          "com.example7.profile",
+          "com.example6.profile",
+          "com.example5.profile",
+          "com.example4.profile",
+          "com.example3.profile",
+          "com.example2.profile",
+          "com.example1.profile",
+          "com.example0.profile"
+        ]
+      }
+    },
+    {
+      "section": "6.2",
+      "name": "sixteen records are read at most, nearest first",
+      "why": "Every reader must stop at the same record, whether it fetches as it goes or already holds them all.",
+      "collection": "social.grain.actor.profile",
+      "records": {
+        "social.grain.actor.profile": {
+          "extends": [
+            "com.a0.profile",
+            "com.a1.profile",
+            "com.a2.profile",
+            "com.a3.profile",
+            "com.a4.profile",
+            "com.a5.profile",
+            "com.a6.profile",
+            "com.a7.profile"
+          ]
+        },
+        "com.a0.profile": {
+          "extends": [
+            "com.b0.profile",
+            "com.b1.profile",
+            "com.b2.profile",
+            "com.b3.profile",
+            "com.b4.profile",
+            "com.b5.profile",
+            "com.b6.profile",
+            "com.b7.profile"
+          ]
+        },
+        "com.a1.profile": {},
+        "com.a2.profile": {},
+        "com.a3.profile": {},
+        "com.a4.profile": {},
+        "com.a5.profile": {},
+        "com.a6.profile": {},
+        "com.a7.profile": {
+          "description": "Found before any of their bases."
+        },
+        "com.b0.profile": {},
+        "com.b1.profile": {},
+        "com.b2.profile": {},
+        "com.b3.profile": {},
+        "com.b4.profile": {},
+        "com.b5.profile": {},
+        "com.b6.profile": {
+          "pronouns": "she/her"
+        },
+        "com.b7.profile": {
+          "displayName": "Seventeenth"
+        }
+      },
+      "expect": {
+        "fields": {
+          "pronouns": "she/her",
+          "description": "Found before any of their bases."
+        },
+        "sources": {
+          "pronouns": {
+            "collection": "com.b6.profile"
+          },
+          "description": {
+            "collection": "com.a7.profile"
+          }
+        },
+        "chain": [
+          "com.b0.profile",
+          "com.b1.profile",
+          "com.b2.profile",
+          "com.b3.profile",
+          "com.b4.profile",
+          "com.b5.profile",
+          "com.b6.profile",
+          "com.a0.profile",
+          "com.a1.profile",
+          "com.a2.profile",
+          "com.a3.profile",
+          "com.a4.profile",
+          "com.a5.profile",
+          "com.a6.profile",
+          "com.a7.profile",
+          "social.grain.actor.profile"
+        ]
+      }
+    }
+  ]
+}
